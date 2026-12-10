@@ -1,21 +1,17 @@
-import './fonts/ys-display/fonts.css'
-import './style.css'
+import './fonts/ys-display/fonts.css';
+import './style.css';
 
-import {data as sourceData} from "./data/dataset_1.js";
+import { initData } from './data.js';
+import { processFormData } from './lib/utils.js';
+import { initTable } from './components/table.js';
 
-import {initData} from "./data.js";
-import {processFormData} from "./lib/utils.js";
-
-import {initTable} from "./components/table.js";
 // @todo: подключение
 import { initPagination } from './components/pagination.js';
 import { initSorting } from './components/sorting.js';
 import { initFiltering } from './components/filtering.js';
 import { initSearching } from './components/searching.js';
 
-
-// Исходные данные используемые в render()
-const {data, ...indexes} = initData(sourceData);
+const api = initData();
 
 /**
  * Сбор и обработка полей из таблицы
@@ -23,74 +19,95 @@ const {data, ...indexes} = initData(sourceData);
  */
 function collectState() {
     const state = processFormData(new FormData(sampleTable.container));
-    const rowsPerPage = parseInt(state.rowsPerPage);
-    const page = parseInt(state.page ?? 1);
+
     return {
         ...state,
-        rowsPerPage,
-        page
+        rowsPerPage: parseInt(state.rowsPerPage, 10),
+        page: parseInt(state.page ?? 1, 10),
     };
 }
 
 /**
- * Перерисовка состояния таблицы при любых изменениях
- * @param {HTMLButtonElement?} action
+ * Заполнить шаблон кнопки страницы и отметить текущую страницу.
  */
-function render(action) {
-    let state = collectState(); // состояние полей из таблицы
-    let result = [...data]; // копируем для последующего изменения
-    // @todo: использование
-    result = applySearching(result, state, action);
-    result = applyFiltering(result, state, action);
-    result = applySorting(result, state, action);
-    result = applyPagination(result, state, action);
+function createPage(element, pageNumber, isCurrent) {
+    const input = element.querySelector('input[type="radio"]');
 
-    sampleTable.render(result)
+    input.name = 'page';
+    input.value = String(pageNumber);
+    input.checked = isCurrent;
+
+    const caption = element.querySelector('span');
+
+    if (caption) {
+        caption.textContent = String(pageNumber);
+    } else {
+        const textNode = Array.from(element.childNodes).find(
+            (node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim()
+        );
+
+        if (textNode) {
+            textNode.textContent = String(pageNumber);
+        } else {
+            element.append(String(pageNumber));
+        }
+    }
+
+    return element;
+}
+
+/**
+ * Перерисовка состояния таблицы при любых изменениях
+ * @param {HTMLButtonElement} [action]
+ */
+async function render(action) {
+    const state = collectState(); // состояние полей из таблицы
+    let query = {}; // здесь будут формироваться параметры запроса
+
+    query = applySearching(query, state);
+    query = applyFiltering(query, state, action);
+    query = applySorting(query, state, action);
+    query = applyPagination(query, state, action);
+
+    // Запрашиваем данные с собранными параметрами.
+    const { total, items } = await api.getRecords(query);
+
+    updatePagination(total, query); // перерисовываем пагинатор
+    sampleTable.render(items);
 }
 
 const sampleTable = initTable({
     tableTemplate: 'table',
     rowTemplate: 'row',
     before: ['search', 'header', 'filter'],
-    after: ['pagination']
+    after: ['pagination'],
 }, render);
 
 // @todo: инициализация
 const applySorting = initSorting([
     sampleTable.header.elements.sortByDate,
-    sampleTable.header.elements.sortByTotal
+    sampleTable.header.elements.sortByTotal,
 ]);
 
-const applyFiltering = initFiltering(
-    sampleTable.filter.elements,
-    {
-        searchBySeller: indexes.sellers
-    }
-);
+const { updateIndexes, applyFiltering } =
+    initFiltering(sampleTable.filter.elements);
 
 const applySearching = initSearching('search');
 
-const applyPagination = initPagination(
+const { applyPagination, updatePagination } = initPagination(
     sampleTable.pagination.elements,
-
-    (el, page, isCurrent) => {
-
-        const input = el.querySelector('input');
-        const label = el.querySelector('span');
-
-        input.value = page;
-        input.checked = isCurrent;
-        label.textContent = page;
-        
-
-        return el;
-    }
+    createPage,
 );
 
+async function init() {
+    const { sellers } = await api.getIndexes();
 
+    updateIndexes({
+        searchBySeller: sellers,
+    });
+}
 
 const appRoot = document.querySelector('#app');
 appRoot.appendChild(sampleTable.container);
 
-render();
-
+init().then(() => render()).catch(console.error);

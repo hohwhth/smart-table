@@ -14,7 +14,15 @@ export function initSearching(searchField) {
         ]
     );
 
-    return (data, state, action) => {
-        return data.filter(row => compare(row, state));
+    return (query, state) => {
+    // Прочитать значение поля поиска.
+    const search = state[searchField];
+
+    // Добавить поисковый запрос, если поле заполнено.
+    if (!search) {
+        return query;
+    }
+
+    return { ...query, search }
     };
-}
+};

@@ -1,42 +1,41 @@
-import {createComparison, defaultRules} from "../lib/compare.js";
+export function initFiltering(elements) {
+    // Заполнить выпадающие списки данными из справочников.
+    const updateIndexes = (indexes) => {
+        Object.keys(indexes).forEach((elementName) => {
+            const options = Object.values(indexes[elementName]).map((name) => {
+                const option = document.createElement("option");
 
-// @todo: #4.3 — настроить компаратор
-const compare = createComparison(defaultRules);
-
-export function initFiltering(elements, indexes) {
-    // @todo: #4.1 — заполнить выпадающие списки опциями
-    Object.keys(indexes).forEach(elementName => {
-
-        elements[elementName].append(
-
-            ...Object.values(indexes[elementName]).map(name => {
-
-                const option = document.createElement('option');
-
-                option.value = name;
                 option.textContent = name;
+                option.value = name;
 
                 return option;
-            })
+            });
 
-        );
+            elements[elementName].append(...options);
+        });
+    };
 
-    });
+    const applyFiltering = (query, state, action) => {
+        // Сюда перенеси свой блок обработки кнопок очистки.
+        // Он должен выполняться до чтения значений полей.
 
-    return (data, state, action) => {
-        // @todo: #4.2 — обработать очистку поля
-        if (action && action.name === 'clear') {
+        // @todo: #4.5 — добавить заполненные фильтры в запрос
+        const filter = {};
 
-            const input = action.parentElement.querySelector('input');
+        Object.keys(elements).forEach((key) => {
+            const element = elements[key];
 
-            if (input) {
-                input.value = '';
-
-                state[action.dataset.field] = '';
+            if (
+                element &&
+                ["INPUT", "SELECT"].includes(element.tagName) &&
+                element.value
+            ) {
+                filter[`filter[${element.name}]`] = element.value;
             }
-        }
+        });
 
-        // @todo: #4.5 — отфильтровать данные используя компаратор
-        return data.filter(row => compare(row, state));
-    }
+        return { ...query, ...filter };
+    };
+
+    return { updateIndexes, applyFiltering };
 }

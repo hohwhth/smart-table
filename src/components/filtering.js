@@ -3,7 +3,7 @@ export function initFiltering(elements) {
     const updateIndexes = (indexes) => {
         Object.keys(indexes).forEach((elementName) => {
             const options = Object.values(indexes[elementName]).map((name) => {
-                const option = document.createElement("option");
+                const option = document.createElement('option');
 
                 option.textContent = name;
                 option.value = name;
@@ -16,8 +16,14 @@ export function initFiltering(elements) {
     };
 
     const applyFiltering = (query, state, action) => {
-        // Сюда перенеси свой блок обработки кнопок очистки.
-        // Он должен выполняться до чтения значений полей.
+        // @todo: #4.2 — обработать очистку поля
+        if (action?.name === 'clear') {
+            const input = action.parentElement.querySelector('input');
+
+            if (input) {
+                input.value = '';
+            }
+        }
 
         // @todo: #4.5 — добавить заполненные фильтры в запрос
         const filter = {};
@@ -27,7 +33,7 @@ export function initFiltering(elements) {
 
             if (
                 element &&
-                ["INPUT", "SELECT"].includes(element.tagName) &&
+                ['INPUT', 'SELECT'].includes(element.tagName) &&
                 element.value
             ) {
                 filter[`filter[${element.name}]`] = element.value;
